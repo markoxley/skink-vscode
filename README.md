@@ -58,7 +58,7 @@ Provides syntax highlighting, snippets, language server integration, debugging, 
   - Parses `fn Test*(...)` functions in each test file
   - Run all tests, a single file, or individual tests
   - Results appear inline in the editor and in the Test Explorer panel
-  - Uses the `skink test` command under the hood
+  - Uses the `skink -t` command under the hood
 
 - **Language Configuration**:
   - Auto-closing pairs for brackets, parentheses, and quotes
@@ -71,16 +71,17 @@ Provides syntax highlighting, snippets, language server integration, debugging, 
 
 - **Skink compiler** — The extension looks for the `skink` executable in:
   1. `skink.compilerPath` setting
-  2. `PATH` environment variable
-  3. Workspace-relative paths (`skink/compiler/cmd/skink/skink`)
-  4. Extension-relative paths (when running from the repo)
+  2. Extension-relative paths (when running from the repo, e.g. `../../skink/skink`)
+  3. Workspace-relative paths (`skink/skink`, `skink`, `skink-pure/skink`)
+  4. Common install locations (`/usr/local/bin/skink`, `/usr/bin/skink`, `~/.local/bin/skink`)
+  5. `PATH` environment variable
 
 - **skink-lsp language server** — The extension looks for the `skink-lsp` binary in:
   1. `skink.lspPath` setting
-  2. Workspace-relative paths (`skink-lsp/skink-lsp`)
-  3. Extension-relative paths (when running from the repo)
+  2. Extension-relative paths (when running from the repo, e.g. `../../skink-lsp/skink-lsp`)
+  3. Workspace-relative paths (`skink-lsp/skink-lsp`, `skink-lsp/bin/skink-lsp`)
   4. `PATH` environment variable
-  5. Common install locations (`/usr/local/bin/skink-lsp`, `~/.local/bin/skink-lsp`)
+  5. Common install locations (`/usr/local/bin/skink-lsp`, `/usr/bin/skink-lsp`, `~/.local/bin/skink-lsp`)
 
 - **Native debugger** (for debugging) — Install one of:
   - [CodeLLDB](https://marketplace.visualstudio.com/items?itemName=vadimcn.vscode-lldb) (recommended)
@@ -133,13 +134,13 @@ Add to your workspace `.vscode/launch.json`:
 ### From Source
 
 1. Clone the repository
-2. Open the `Skink-vscode` folder in VS Code
+2. Open the `skink-vscode` folder in VS Code
 3. Press `F5` to launch a new Extension Development Host window with the extension loaded
 
 ### VSIX Package
 
 ```bash
-cd Skink-vscode
+cd skink-vscode
 npm install -g @vscode/vsce
 vsce package
 ```
