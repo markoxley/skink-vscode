@@ -1,5 +1,44 @@
 import * as assert from 'assert';
-import { parseTestOutput } from './extension';
+import { babySkinkInitializationOptions, languageServerVersion, parseTestOutput } from './extension';
+
+
+
+describe('languageServerVersion', () => {
+	it('reads the version reported by skink-lsp initializeResult', () => {
+		assert.strictEqual(languageServerVersion({ serverInfo: { version: '0.2.123' } }), '0.2.123');
+	});
+
+	it('returns undefined for older servers or missing initialize results', () => {
+		assert.strictEqual(languageServerVersion({}), undefined);
+		assert.strictEqual(languageServerVersion(undefined), undefined);
+	});
+});
+
+describe('babySkinkInitializationOptions', () => {
+	it('maps the public Baby-Skink API config to the skink-lsp contract', () => {
+		assert.deepStrictEqual(
+			babySkinkInitializationOptions({ path: ' /opt/baby-skink/bin/baby-skink ', moduleHome: ' /opt/baby-skink/home ' }),
+			{
+				babySkink: {
+					cliPath: '/opt/baby-skink/bin/baby-skink',
+					moduleHome: '/opt/baby-skink/home',
+				},
+			},
+		);
+	});
+
+	it('omits empty moduleHome so skink-lsp can discover it', () => {
+		assert.deepStrictEqual(
+			babySkinkInitializationOptions({ path: '/usr/local/bin/baby-skink', moduleHome: '  ' }),
+			{ babySkink: { cliPath: '/usr/local/bin/baby-skink' } },
+		);
+	});
+
+	it('clears embedded configuration for undefined or empty compiler paths', () => {
+		assert.strictEqual(babySkinkInitializationOptions(undefined), undefined);
+		assert.strictEqual(babySkinkInitializationOptions({ path: '   ' }), undefined);
+	});
+});
 
 describe('parseTestOutput', () => {
 	it('marks tests as passed when PASS line is found', () => {

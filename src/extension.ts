@@ -15,7 +15,45 @@ import { SkinkDiagnosticProvider } from './diagnostics';
 
 // ─── Extension Entry Point ───────────────────────────────────────────────
 
+// BabySkinkLanguageConfiguration is the small public contract consumed by
+// the baby-skink-vscode extension. The language server owns project/target
+// detection; this extension only transports compiler discovery settings.
+export interface BabySkinkLanguageConfiguration {
+	path: string;
+	moduleHome?: string;
+}
+
+// SkinkLanguageApi is exported to dependent extensions. It deliberately
+// exposes configuration of the embedded compiler contract rather than the
+// LanguageClient object itself, keeping the server lifecycle encapsulated.
+export interface SkinkLanguageApi {
+	setBabySkinkConfiguration(config: BabySkinkLanguageConfiguration | undefined): Promise<boolean>;
+	isLanguageServerRunning(): boolean;
+	getLanguageServerVersion(): string | undefined;
+}
+
 let languageClient: LanguageClient | undefined;
+let babySkinkConfiguration: BabySkinkLanguageConfiguration | undefined;
+
+// languageServerVersion exposes the version reported in the LSP initialize
+// result so dependent extensions can detect project-unaware servers.
+export function languageServerVersion(initializeResult: { serverInfo?: { version?: string } } | undefined): string | undefined {
+	return initializeResult?.serverInfo?.version;
+}
+
+// babySkinkInitializationOptions converts the public API configuration into
+// the exact initializationOptions contract implemented by skink-lsp. Empty
+// optional values are omitted so the server can use its own discovery.
+export function babySkinkInitializationOptions(config: BabySkinkLanguageConfiguration | undefined): Record<string, unknown> | undefined {
+	if (!config || !config.path.trim()) {
+		return undefined;
+	}
+	const babySkink: Record<string, string> = { cliPath: config.path.trim() };
+	if (config.moduleHome && config.moduleHome.trim()) {
+		babySkink.moduleHome = config.moduleHome.trim();
+	}
+	return { babySkink };
+}
 
 export async function activate(context: vscode.ExtensionContext) {
 	// 1. Debug configuration provider
@@ -121,6 +159,50 @@ export async function activate(context: vscode.ExtensionContext) {
 		context.subscriptions.push(diagnosticProvider);
 		registerDiagnosticListeners(context, diagnosticProvider);
 	}
+
+	return {
+		setBabySkinkConfiguration: (config: BabySkinkLanguageConfiguration | undefined) =>
+			setBabySkinkConfiguration(context, config),
+		isLanguageServerRunning: () => languageClient !== undefined,
+		getLanguageServerVersion: () => languageServerVersion(languageClient?.initializeResult),
+	};
+}
+
+// setBabySkinkConfiguration updates the embedded compiler settings and
+// restarts the language server so its initializationOptions are accurate.
+// initializationOptions are immutable for a running LSP process, so a
+// restart is the only reliable way to apply or clear them.
+async function setBabySkinkConfiguration(
+	context: vscode.ExtensionContext,
+	config: BabySkinkLanguageConfiguration | undefined,
+): Promise<boolean> {
+	const normalized = config && config.path.trim()
+		? { path: config.path.trim(), moduleHome: config.moduleHome?.trim() || undefined }
+		: undefined;
+	const unchanged = JSON.stringify(babySkinkConfiguration || null) === JSON.stringify(normalized || null);
+	babySkinkConfiguration = normalized;
+	if (unchanged) {
+		return languageClient !== undefined;
+	}
+
+	if (!languageClient) {
+		return false;
+	}
+	const previousClient = languageClient;
+	languageClient = undefined;
+	try {
+		await previousClient.stop();
+	} catch (_) {
+		// A failed stop should not prevent startup of a correctly configured
+		// replacement; dispose is best-effort as well.
+	}
+	try {
+		previousClient.dispose();
+	} catch (_) {
+		// Already disposed or partially stopped clients are safe to abandon;
+		// the extension object itself is deactivated with the extension host.
+	}
+	return startLanguageServer(context);
 }
 
 // Register document event listeners that drive the fallback diagnostic provider.
@@ -185,6 +267,7 @@ async function startLanguageServer(context: vscode.ExtensionContext): Promise<bo
 
 	const clientOptions: LanguageClientOptions = {
 		documentSelector: [{ scheme: 'file', language: 'Skink' }],
+		initializationOptions: babySkinkInitializationOptions(babySkinkConfiguration),
 		synchronize: {
 			fileEvents: vscode.workspace.createFileSystemWatcher('**/*.skink'),
 		},
@@ -223,9 +306,9 @@ function findSkinkLSP(): string | undefined {
 
 	// 2. Repository relative layout (extension inside repo)
 	const repoPaths = [
-		path.resolve(__dirname, '../../skink-lsp/skink-lsp'),
-		path.resolve(__dirname, '../../skink-lsp/skink-lsp.exe'),
-		path.resolve(__dirname, '../../skink-lsp/bin/skink-lsp'),
+		path.resolve(__dirname, '../../../skink-lsp/skink-lsp'),
+		path.resolve(__dirname, '../../../skink-lsp/skink-lsp.exe'),
+		path.resolve(__dirname, '../../../skink-lsp/bin/skink-lsp'),
 	];
 	for (const p of repoPaths) {
 		if (fs.existsSync(p)) {

@@ -2,6 +2,15 @@
 
 All notable changes to the Skink Language Support extension will be documented in this file.
 
+## [0.6.3] - 2026-12-13
+
+### Added
+- **Baby-Skink integration API**: the extension now exports a small additive API used by `skink-lang.baby-skink` to configure the embedded compiler path and inspect the running language-server version.
+- **Project-aware language-server configuration**: Baby-Skink compiler settings are passed to `skink-lsp` through `initializationOptions.babySkink.cliPath`; the single shared language client is restarted only when that configuration actually changes.
+
+### Required for embedded projects
+- Baby-Skink project-aware completion and save diagnostics require `skink-lsp` **0.2.123** or newer. Plain host Skink behavior remains unchanged with older compatible servers.
+
 ## [0.6.2] - 2026-10-05
 
 ### Fixed

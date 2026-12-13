@@ -129,6 +129,30 @@ Add to your workspace `.vscode/launch.json`:
 }
 ```
 
+
+## Baby-Skink Embedded Projects
+
+This extension remains the single owner of ordinary Skink language support.
+The separate **Baby-Skink Embedded Tools** extension (`skink-lang.baby-skink`)
+builds on it rather than duplicating grammar, completion, formatting, or
+diagnostics.
+
+For embedded projects:
+
+- install this extension **0.6.3+**;
+- install `skink-lsp` **0.2.123+**;
+- install the Baby-Skink CLI **0.2.0+**;
+- declare the project with a `[baby-skink]` section in the nearest
+  `skink.toml`.
+
+The Baby-Skink extension calls this extension's activation API with the CLI
+path. This extension forwards that setting to the language server as
+`initializationOptions.babySkink.cliPath`. One shared `skink-lsp` process then
+resolves the nearest manifest independently for each document, so host-only
+projects, embedded projects, and nested host/embedded workspaces can coexist.
+A nearer manifest without `[baby-skink]` remains a host project and shadows an
+outer embedded manifest.
+
 ## Installation
 
 ### From Source

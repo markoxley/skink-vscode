@@ -2,7 +2,7 @@
   "name": "skink-lang",
   "displayName": "Skink Language Support",
   "description": "Syntax highlighting, snippets, testing, and debugging for the Skink programming language.",
-  "version": "0.6.2",
+  "version": "0.6.3",
   "publisher": "skink-lang",
   "icon": "icon.png",
   "license": "MIT",
@@ -34,9 +34,9 @@
   ],
   "scripts": {
     "vscode:prepublish": "npm run compile",
-    "compile": "tsc -p .",
-    "watch": "tsc -watch -p .",
-    "test": "tsc -p . && mocha out/**/*.test.js"
+    "compile": "node node_modules/typescript/bin/tsc -p .",
+    "watch": "node node_modules/typescript/bin/tsc -watch -p .",
+    "test": "npm run compile && node node_modules/mocha/bin/mocha.js"
   },
   "devDependencies": {
     "@types/mocha": "^10.0.10",

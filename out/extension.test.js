@@ -25,6 +25,32 @@ var __importStar = (this && this.__importStar) || function (mod) {
 Object.defineProperty(exports, "__esModule", { value: true });
 const assert = __importStar(require("assert"));
 const extension_1 = require("./extension");
+describe('languageServerVersion', () => {
+    it('reads the version reported by skink-lsp initializeResult', () => {
+        assert.strictEqual((0, extension_1.languageServerVersion)({ serverInfo: { version: '0.2.123' } }), '0.2.123');
+    });
+    it('returns undefined for older servers or missing initialize results', () => {
+        assert.strictEqual((0, extension_1.languageServerVersion)({}), undefined);
+        assert.strictEqual((0, extension_1.languageServerVersion)(undefined), undefined);
+    });
+});
+describe('babySkinkInitializationOptions', () => {
+    it('maps the public Baby-Skink API config to the skink-lsp contract', () => {
+        assert.deepStrictEqual((0, extension_1.babySkinkInitializationOptions)({ path: ' /opt/baby-skink/bin/baby-skink ', moduleHome: ' /opt/baby-skink/home ' }), {
+            babySkink: {
+                cliPath: '/opt/baby-skink/bin/baby-skink',
+                moduleHome: '/opt/baby-skink/home',
+            },
+        });
+    });
+    it('omits empty moduleHome so skink-lsp can discover it', () => {
+        assert.deepStrictEqual((0, extension_1.babySkinkInitializationOptions)({ path: '/usr/local/bin/baby-skink', moduleHome: '  ' }), { babySkink: { cliPath: '/usr/local/bin/baby-skink' } });
+    });
+    it('clears embedded configuration for undefined or empty compiler paths', () => {
+        assert.strictEqual((0, extension_1.babySkinkInitializationOptions)(undefined), undefined);
+        assert.strictEqual((0, extension_1.babySkinkInitializationOptions)({ path: '   ' }), undefined);
+    });
+});
 describe('parseTestOutput', () => {
     it('marks tests as passed when PASS line is found', () => {
         const lines = ['PASS TestFoo', 'PASS TestBar'];

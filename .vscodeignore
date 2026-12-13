@@ -4,3 +4,7 @@
 .gitignore
 src/**
 tsconfig.json
+test/**
+.mocharc.js
+out/**/*.test.js
+out/**/*.test.js.map
