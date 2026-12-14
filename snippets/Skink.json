@@ -259,9 +259,9 @@
   "Tensor Declaration": {
     "prefix": "tensor",
     "body": [
-      "${1:name} := tensor<${2:float}>::${3:zeros}([${4:shape}])"
+      "${1:name} := tensor.${2|Zeros,Ones,Random|}([${3:2, 4}])"
     ],
-    "description": "Tensor declaration"
+    "description": "std/tensor tensor constructor"
   },
   "Channel": {
     "prefix": "chan",
@@ -296,5 +296,68 @@
       "/// ```"
     ],
     "description": "Documentation comment block"
+  },
+  "Web App (std/web)": {
+    "prefix": "webapp",
+    "body": [
+      "import \"std/web/app\"",
+      "import \"std/web/ctx\"",
+      "",
+      "fn ${2:homeHandler}(c: *ctx.Ctx) {",
+      "    ctx.Text(c, 200, \"${3:hello}\")",
+      "}",
+      "",
+      "fn main() -> int {",
+      "    ${1:a} := app.New(${4:8080})",
+      "    app.Get(&$1, \"${5:/}\", $2)",
+      "    err := app.Listen(&$1)",
+      "    if err.message != \"\" {",
+      "        ${6:println(err.message)}",
+      "    }",
+      "    return 0",
+      "}"
+    ],
+    "description": "std/web/app HTTP server scaffold"
+  },
+  "UUID v4": {
+    "prefix": "uuid",
+    "body": [
+      "${1:id} := uuid.${2|NewV4,NewV7,New|}()"
+    ],
+    "description": "std/uuid identifier generation"
+  },
+  "SHA-256 Digest": {
+    "prefix": "sha256",
+    "body": [
+      "${1:digest} := crypto.${2|Sha256,Sha512,Md5|}(${3:data})"
+    ],
+    "description": "std/crypto hash digest"
+  },
+  "HMAC": {
+    "prefix": "hmac",
+    "body": [
+      "${1:mac} := crypto.${2|HmacSha256,HmacSha512|}(${3:key}, ${4:message})"
+    ],
+    "description": "std/crypto HMAC"
+  },
+  "Postgres Connect": {
+    "prefix": "pgconn",
+    "body": [
+      "${1:conn}, ${2:err} := pg.Connect(${3:dsn})",
+      "if $2.message != \"\" {",
+      "    ${4:println($2.message)}",
+      "    return ${5:1}",
+      "}",
+      "${0}"
+    ],
+    "description": "std/pg database connection with error check"
+  },
+  "Vox Tokenize": {
+    "prefix": "voxtok",
+    "body": [
+      "${1:t} := tokenize.NewTokenizer()",
+      "${2:tokens} := tokenize.Tokenize(&$1, ${3:text})"
+    ],
+    "description": "std/vox tokenization"
   }
 }

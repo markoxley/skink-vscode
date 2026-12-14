@@ -133,8 +133,9 @@
       "properties": {
         "skink.compilerPath": {
           "type": "string",
+          "scope": "machine",
           "default": "",
-          "description": "The absolute path or executable name for the Skink compiler (skink)."
+          "description": "The absolute path or executable name for the Skink compiler (skink). User settings only — workspace settings cannot override this."
         },
         "skink.skinkHome": {
           "type": "string",
@@ -143,8 +144,9 @@
         },
         "skink.lspPath": {
           "type": "string",
+          "scope": "machine",
           "default": "",
-          "description": "Path to the skink-lsp language server binary. If empty, the extension searches common locations and PATH."
+          "description": "Path to the skink-lsp language server binary. If empty, the extension searches common locations and PATH. User settings only — workspace settings cannot override this."
         },
         "skink.enableLSP": {
           "type": "boolean",
