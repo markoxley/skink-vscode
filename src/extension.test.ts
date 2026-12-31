@@ -1,5 +1,5 @@
 import * as assert from 'assert';
-import { babySkinkInitializationOptions, languageServerVersion, parseTestOutput } from './extension';
+import { babySkinkInitializationOptions, discoverTestDeclarations, languageServerVersion, parseTestOutput } from './extension';
 
 
 
@@ -37,6 +37,58 @@ describe('babySkinkInitializationOptions', () => {
 	it('clears embedded configuration for undefined or empty compiler paths', () => {
 		assert.strictEqual(babySkinkInitializationOptions(undefined), undefined);
 		assert.strictEqual(babySkinkInitializationOptions({ path: '   ' }), undefined);
+	});
+});
+
+describe('discoverTestDeclarations', () => {
+	it('discovers real test declarations', () => {
+		const declarations = discoverTestDeclarations('fn TestFoo() {}\npub fn TestBar() {}');
+		assert.deepStrictEqual(declarations, [
+			{ name: 'TestFoo', line: 0 },
+			{ name: 'TestBar', line: 1 },
+		]);
+	});
+
+	it('ignores declarations embedded in escaped string fixtures', () => {
+		const content = [
+			'fn TestModuleNameOf() {',
+			'\ttesting.AssertEqualString("pub fn TestX() {\\n}\\n", actual)',
+			'\ttesting.AssertEqualString("module alpha_test\\n\\npub fn TestX() {\\n}\\n", actual)',
+			'}',
+		].join('\n');
+		assert.deepStrictEqual(discoverTestDeclarations(content), [
+			{ name: 'TestModuleNameOf', line: 0 },
+		]);
+	});
+
+	it('ignores declarations in raw multiline strings', () => {
+		const content = [
+			'const fixture = `',
+			'pub fn TestX() {}',
+			'`',
+			'fn TestReal() {}',
+		].join('\n');
+		assert.deepStrictEqual(discoverTestDeclarations(content), [
+			{ name: 'TestReal', line: 3 },
+		]);
+	});
+
+	it('ignores declarations in line and block comments', () => {
+		const content = [
+			'// fn TestLineComment() {}',
+			'/*',
+			'pub fn TestBlockComment() {}',
+			'*/',
+			'fn TestReal() {}',
+		].join('\n');
+		assert.deepStrictEqual(discoverTestDeclarations(content), [
+			{ name: 'TestReal', line: 4 },
+		]);
+	});
+
+	it('keeps only the first duplicate test name so item IDs remain unique', () => {
+		const declarations = discoverTestDeclarations('fn TestDuplicate() {}\npub fn TestDuplicate() {}');
+		assert.deepStrictEqual(declarations, [{ name: 'TestDuplicate', line: 0 }]);
 	});
 });
 

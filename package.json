@@ -2,7 +2,7 @@
   "name": "skink-lang",
   "displayName": "Skink Language Support",
   "description": "Syntax highlighting, snippets, testing, and debugging for the Skink programming language.",
-  "version": "0.6.3",
+  "version": "0.6.4",
   "publisher": "skink-lang",
   "icon": "icon.png",
   "license": "MIT",

@@ -51,6 +51,53 @@ describe('babySkinkInitializationOptions', () => {
         assert.strictEqual((0, extension_1.babySkinkInitializationOptions)({ path: '   ' }), undefined);
     });
 });
+describe('discoverTestDeclarations', () => {
+    it('discovers real test declarations', () => {
+        const declarations = (0, extension_1.discoverTestDeclarations)('fn TestFoo() {}\npub fn TestBar() {}');
+        assert.deepStrictEqual(declarations, [
+            { name: 'TestFoo', line: 0 },
+            { name: 'TestBar', line: 1 },
+        ]);
+    });
+    it('ignores declarations embedded in escaped string fixtures', () => {
+        const content = [
+            'fn TestModuleNameOf() {',
+            '\ttesting.AssertEqualString("pub fn TestX() {\\n}\\n", actual)',
+            '\ttesting.AssertEqualString("module alpha_test\\n\\npub fn TestX() {\\n}\\n", actual)',
+            '}',
+        ].join('\n');
+        assert.deepStrictEqual((0, extension_1.discoverTestDeclarations)(content), [
+            { name: 'TestModuleNameOf', line: 0 },
+        ]);
+    });
+    it('ignores declarations in raw multiline strings', () => {
+        const content = [
+            'const fixture = `',
+            'pub fn TestX() {}',
+            '`',
+            'fn TestReal() {}',
+        ].join('\n');
+        assert.deepStrictEqual((0, extension_1.discoverTestDeclarations)(content), [
+            { name: 'TestReal', line: 3 },
+        ]);
+    });
+    it('ignores declarations in line and block comments', () => {
+        const content = [
+            '// fn TestLineComment() {}',
+            '/*',
+            'pub fn TestBlockComment() {}',
+            '*/',
+            'fn TestReal() {}',
+        ].join('\n');
+        assert.deepStrictEqual((0, extension_1.discoverTestDeclarations)(content), [
+            { name: 'TestReal', line: 4 },
+        ]);
+    });
+    it('keeps only the first duplicate test name so item IDs remain unique', () => {
+        const declarations = (0, extension_1.discoverTestDeclarations)('fn TestDuplicate() {}\npub fn TestDuplicate() {}');
+        assert.deepStrictEqual(declarations, [{ name: 'TestDuplicate', line: 0 }]);
+    });
+});
 describe('parseTestOutput', () => {
     it('marks tests as passed when PASS line is found', () => {
         const lines = ['PASS TestFoo', 'PASS TestBar'];

@@ -2,6 +2,12 @@
 
 All notable changes to the Skink Language Support extension will be documented in this file.
 
+## [0.6.4] - 2026-12-22
+
+### Fixed
+- **Test discovery false positives**: Test discovery now masks Skink string literals and comments before scanning for `fn Test...` declarations, so fixture source embedded in tests (for example `pub fn TestX()` inside a string) no longer creates duplicate VS Code test-item IDs. Repeated declarations of the same test name in one file are also deduplicated defensively.
+- **Compiler-repo test runner resolution**: Running tests inside the Skink compiler repository now prefers the workspace-local `./skink` and `std/` tree over a stale installed compiler on `PATH`, preventing compiler/stdlib version mismatches.
+
 ## [0.6.3] - 2026-12-13
 
 ### Added

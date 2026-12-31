@@ -76,6 +76,66 @@ describe('SkinkTestController memory hygiene', () => {
         fs.rmSync(tmpDir, { recursive: true, force: true });
         controller.dispose();
     });
+    it('does not surface fixture text as duplicate test items', async () => {
+        const testFile = path.join(tmpDir, 'fixture_test.skink');
+        fs.writeFileSync(testFile, [
+            'fn TestModuleNameOf() {',
+            '\ttesting.AssertEqualString("pub fn TestX() {\\n}\\n", actual)',
+            '\ttesting.AssertEqualString("module alpha_test\\n\\npub fn TestX() {\\n}\\n", actual)',
+            '}',
+        ].join('\n'));
+        const children = [];
+        const fileItem = {
+            uri: require('vscode').Uri.file(testFile),
+            children: { replace: (items) => children.push(...items) },
+            canResolveChildren: true,
+        };
+        await controller.parseTestsInFile(fileItem);
+        assert.deepStrictEqual(children.map((child) => child.label), ['TestModuleNameOf']);
+        assert.strictEqual(new Set(children.map((child) => child.id)).size, children.length);
+    });
+    it('deduplicates repeated source declarations before creating test items', async () => {
+        const testFile = path.join(tmpDir, 'duplicates_test.skink');
+        fs.writeFileSync(testFile, 'fn TestDuplicate() {}\npub fn TestDuplicate() {}\n');
+        const children = [];
+        const fileItem = {
+            uri: require('vscode').Uri.file(testFile),
+            children: { replace: (items) => children.push(...items) },
+            canResolveChildren: true,
+        };
+        await controller.parseTestsInFile(fileItem);
+        assert.deepStrictEqual(children.map((child) => child.label), ['TestDuplicate']);
+    });
+    it('prefers the workspace-local compiler over PATH when running tests', async () => {
+        const vscode = require('vscode');
+        const originalGetWorkspaceFolder = vscode.workspace.getWorkspaceFolder;
+        const projectDir = path.join(tmpDir, 'project');
+        fs.mkdirSync(projectDir, { recursive: true });
+        const workspaceCompiler = path.join(projectDir, 'skink');
+        fs.writeFileSync(workspaceCompiler, '#!/bin/sh\nexit 0\n', { mode: 0o755 });
+        fs.mkdirSync(path.join(projectDir, 'std'), { recursive: true });
+        fs.writeFileSync(path.join(projectDir, 'std', 'json.skink'), 'module json\n');
+        vscode.workspace.getWorkspaceFolder = (uri) => uri.fsPath.startsWith(projectDir) ? { uri: vscode.Uri.file(projectDir) } : undefined;
+        const savedSkinkHome = process.env.SKINK_HOME;
+        delete process.env.SKINK_HOME;
+        try {
+            const testFile = path.join(projectDir, 'foo_test.skink');
+            fs.writeFileSync(testFile, 'fn TestFoo() {}');
+            await controller.runFile(require('vscode').Uri.file(testFile));
+            assert.strictEqual(spawnMock.calls.length, 1, 'expected one test process');
+            assert.strictEqual(spawnMock.calls[0].command, workspaceCompiler);
+            assert.strictEqual(spawnMock.calls[0].options.env.SKINK_HOME, path.join(projectDir, 'std'));
+        }
+        finally {
+            vscode.workspace.getWorkspaceFolder = originalGetWorkspaceFolder;
+            if (savedSkinkHome === undefined) {
+                delete process.env.SKINK_HOME;
+            }
+            else {
+                process.env.SKINK_HOME = savedSkinkHome;
+            }
+        }
+    });
     it('disposes the CancellationTokenSource after runFile', async () => {
         // Track the CancellationTokenSource instances created by the test controller.
         const vscode = require('vscode');

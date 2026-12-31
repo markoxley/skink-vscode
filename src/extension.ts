@@ -760,6 +760,99 @@ export function parseTestOutput(lines: string[], testNames: string[]): Map<strin
 	return results;
 }
 
+// ─── Test Discovery ─────────────────────────────────────────────────────
+
+export interface DiscoveredTestDeclaration {
+	name: string;
+	line: number;
+}
+
+function maskSkinkStringsAndComments(content: string): string {
+	const chars = content.split('');
+	let state: 'code' | 'string' | 'rawstring' | 'linecomment' | 'blockcomment' = 'code';
+
+	const blank = (index: number) => {
+		if (chars[index] !== '\n') {
+			chars[index] = ' ';
+		}
+	};
+
+	for (let i = 0; i < chars.length; i++) {
+		const ch = chars[i];
+		const next = i + 1 < chars.length ? chars[i + 1] : '';
+
+		if (state === 'code') {
+			if (ch === '/' && next === '/') {
+				blank(i);
+				blank(i + 1);
+				i++;
+				state = 'linecomment';
+			} else if (ch === '/' && next === '*') {
+				blank(i);
+				blank(i + 1);
+				i++;
+				state = 'blockcomment';
+			} else if (ch === '"') {
+				blank(i);
+				state = 'string';
+			} else if (ch === '`') {
+				blank(i);
+				state = 'rawstring';
+			}
+		} else if (state === 'string') {
+			blank(i);
+			if (ch === '\\' && i + 1 < chars.length) {
+				blank(i + 1);
+				i++;
+			} else if (ch === '"') {
+				state = 'code';
+			}
+		} else if (state === 'rawstring') {
+			blank(i);
+			if (ch === '`') {
+				state = 'code';
+			}
+		} else if (state === 'linecomment') {
+			if (ch === '\n') {
+				state = 'code';
+			} else {
+				blank(i);
+			}
+		} else if (state === 'blockcomment') {
+			if (ch === '*' && next === '/') {
+				blank(i);
+				blank(i + 1);
+				i++;
+				state = 'code';
+			} else {
+				blank(i);
+			}
+		}
+	}
+
+	return chars.join('');
+}
+
+// discoverTestDeclarations finds top-level-looking Test* functions while
+// ignoring text inside Skink strings and comments. Duplicate names are kept
+// only once because VS Code test item IDs must be unique even when the source
+// itself contains a duplicate declaration.
+export function discoverTestDeclarations(content: string): DiscoveredTestDeclaration[] {
+	const lines = maskSkinkStringsAndComments(content).split('\n');
+	const declarations: DiscoveredTestDeclaration[] = [];
+	const seen = new Set<string>();
+
+	for (let line = 0; line < lines.length; line++) {
+		const match = /^\s*(?:pub\s+)?fn\s+(Test[A-Za-z0-9_]*)\s*\(/.exec(lines[line]);
+		if (match && !seen.has(match[1])) {
+			seen.add(match[1]);
+			declarations.push({ name: match[1], line });
+		}
+	}
+
+	return declarations;
+}
+
 // ─── Test Controller ───────────────────────────────────────────────────
 
 export class SkinkTestController implements vscode.Disposable {
@@ -843,17 +936,12 @@ export class SkinkTestController implements vscode.Disposable {
 		const lines = content.split('\n');
 		const children: vscode.TestItem[] = [];
 
-		for (let i = 0; i < lines.length; i++) {
-			const line = lines[i];
-			// Match: fn TestName(...) or pub fn TestName(...)
-			const match = /\bfn\s+(Test[A-Za-z0-9_]*)\s*\(/.exec(line);
-			if (match) {
-				const testName = match[1];
-				const testId = `${fileItem.uri.fsPath}#${testName}`;
-				const testItem = this.ctrl.createTestItem(testId, testName, fileItem.uri);
-				testItem.range = new vscode.Range(i, 0, i, line.length);
-				children.push(testItem);
-			}
+		for (const declaration of discoverTestDeclarations(content)) {
+			const line = lines[declaration.line] || '';
+			const testId = `${fileItem.uri.fsPath}#${declaration.name}`;
+			const testItem = this.ctrl.createTestItem(testId, declaration.name, fileItem.uri);
+			testItem.range = new vscode.Range(declaration.line, 0, declaration.line, line.length);
+			children.push(testItem);
 		}
 
 		fileItem.children.replace(children);
@@ -876,7 +964,10 @@ export class SkinkTestController implements vscode.Disposable {
 		this.runOutput.clear();
 		this.runOutput.show(true);
 
-		const compilerPath = await findSkinkCompiler();
+		const firstUri = queue.find((item) => item.uri)?.uri;
+		const containingFolder = firstUri ? vscode.workspace.getWorkspaceFolder(firstUri) : undefined;
+		const workspaceFolder = containingFolder || vscode.workspace.workspaceFolders?.[0];
+		const compilerPath = await findSkinkCompiler(undefined, workspaceFolder);
 		if (!compilerPath) {
 			vscode.window.showErrorMessage('Could not find skink compiler for running tests.');
 			this.runOutput.appendLine('[Skink Test] ERROR: skink compiler not found.');
@@ -884,7 +975,7 @@ export class SkinkTestController implements vscode.Disposable {
 			return;
 		}
 
-		const skinkHome = getSkinkHome();
+		const skinkHome = getSkinkHome(undefined, workspaceFolder);
 
 		while (queue.length > 0 && !token.isCancellationRequested) {
 			const item = queue.shift()!;
